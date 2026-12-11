@@ -15,10 +15,10 @@ Gokula Fresh Dairy delivers fresh milk every morning to **180 households** in Vi
 ## 2. What Was Built
 A single, mobile-friendly web application with three synchronized views:
 1. **Household Self-Service Portal:** Customers select their household, view their real-time running bill (`Delivered Days × Daily Litres × ₹56`), inspect a 30-day delivery calendar, and schedule travel pauses or resume deliveries with one click.
-2. **Delivery Staff Route Checklist:** A thumb-friendly mobile screen for morning delivery staff. Households that paused for the day are automatically flagged with a **`PAUSED TODAY`** lock so milk is neither wasted nor billed. Active deliveries are marked done in one tap.
-3. **Owner Billing Dashboard:** Live summary of total litres delivered, running revenue, paused days logged, and an itemized monthly bill for every household—eliminating manual notebook tallying.
+2. **Delivery Staff Route Checklist:** A thumb-friendly mobile screen for morning delivery staff. Households that paused for the day are automatically flagged with a **`PAUSED — DO NOT DELIVER`** banner and their button is locked, so milk is neither wasted nor billed. Active deliveries are marked done in one tap with **Mark Delivered**.
+3. **Owner Billing Dashboard:** Live summary of active households, litres delivered today, running monthly revenue and paused days saved, plus an itemized monthly bill for every household—eliminating manual notebook tallying.
 
-*Pre-loaded with 8 sample households (Sharma, Rao, Iyer, Khan with days 5–9 paused, Gowda, Thomas, Bhat, and Reddy with days 20–22 paused) and a day simulator to test past and upcoming pauses.*
+*Pre-loaded with 8 sample households (Sharma, Rao, Iyer, Khan with days 5–9 paused, Gowda, Thomas, Bhat, and Reddy with days 20–22 paused) and an **Advance to Day** button on the Owner view to move the month forward one day at a time. The app starts on Day 11 of a 30-day month.*
 
 ---
 
@@ -27,7 +27,7 @@ A single, mobile-friendly web application with three synchronized views:
 | Metric | Before (Paper + WhatsApp) | After (Gokula Fresh App) | Net Improvement |
 | :--- | :--- | :--- | :--- |
 | **Households Served** | 180 households | 180 households | 100% digital coverage |
-| **Owner Time Spent on Billing** | **2 full days/month** (16 hours) | **~15 minutes/month** (review & export) | **~98% time saved** (~15.75 hrs freed) |
+| **Owner Time Spent on Billing** | **2 full days/month** (16 hours) | **~15 minutes/month** (review on screen) | **~98% time saved** (~15.75 hrs freed) |
 | **Monthly Bill Disputes** | **12 disputes/month** (6.7% of customers) | **0–1 disputes/month** (self-serve pause log) | **~92–100% reduction** in disputes |
 | **Milk Wasted on Missed Pauses** | ~36 litres/month (12 disputes × ~3 days × 1L avg) | **0 litres** (staff app blocks paused drops) | **₹2,016/month saved** (`36 L × ₹56`) |
 
@@ -39,10 +39,10 @@ A single, mobile-friendly web application with three synchronized views:
 ---
 
 ## 4. How to Use the App
-1. **Open the Live Link** and use the top navigation bar to switch between **Owner Billing**, **Delivery Staff**, and **Household Portal**.
-2. **Test a Household Pause:** Go to **Household Portal**, select **Reddy** or **Khan**, pick a start/end day (or click any upcoming day on the 30-day calendar), and watch the running and projected bills update immediately.
-3. **Test Morning Delivery:** Use the top-right **Simulating Day** selector to switch to **Day 20**, open **Delivery Staff**, and verify that **Reddy** is locked as `PAUSED TODAY` while active homes can be marked `Delivered`.
-4. **Verify Owner Totals:** Switch back to **Owner Billing** to see every household's delivered days, paused days, total litres, and exact rupee total.
+1. **Open the Live Link** and use the top navigation bar to switch between **Owner**, **Delivery Staff**, and **Household**.
+2. **Test a Household Pause:** Go to **Household**, select **Reddy** or **Khan**, pick a **Start Day** and **End Day** and press **Pause deliveries** (or tap any upcoming day on the 30-day calendar), and watch the running bill and projected month-end bill update immediately.
+3. **Test Morning Delivery:** On the **Owner** view, press **Advance to Day** until the top bar shows **Day 20**, open **Delivery Staff**, and verify that **Reddy** shows `PAUSED — DO NOT DELIVER` with the button locked, while active homes can be marked with **Mark Delivered**.
+4. **Verify Owner Totals:** Switch back to **Owner** to see every household's daily litres, delivered days, paused days, total litres, and running bill in rupees.
 
 ---
 
