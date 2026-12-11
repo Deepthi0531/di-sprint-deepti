@@ -16,7 +16,7 @@ Gokula Fresh Dairy delivers fresh milk every morning to **180 households** in Vi
 A single, mobile-friendly web application with three synchronized views:
 1. **Household Self-Service Portal:** Customers select their household, view their real-time running bill (`Delivered Days × Daily Litres × ₹56`), inspect a 30-day delivery calendar, and schedule travel pauses or resume deliveries with one click.
 2. **Delivery Staff Route Checklist:** A thumb-friendly mobile screen for morning delivery staff. Households that paused for the day are automatically flagged with a **`PAUSED — DO NOT DELIVER`** banner and their button is locked, so milk is neither wasted nor billed. Active deliveries are marked done in one tap with **Mark Delivered**.
-3. **Owner Billing Dashboard:** Live summary of active households, litres delivered today, running monthly revenue and paused days saved, plus an itemized monthly bill for every household—eliminating manual notebook tallying.
+3. **Owner Dashboard:** Live summary of active households, litres delivered today, running monthly revenue and paused days saved, plus an itemized monthly bill for every household—eliminating manual notebook tallying.
 
 *Pre-loaded with 8 sample households (Sharma, Rao, Iyer, Khan with days 5–9 paused, Gowda, Thomas, Bhat, and Reddy with days 20–22 paused) and an **Advance to Day** button on the Owner view to move the month forward one day at a time. The app starts on Day 11 of a 30-day month.*
 
