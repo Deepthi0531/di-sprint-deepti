@@ -44,7 +44,7 @@ export function TopNav({ view, today }: { view: ViewId; today: number }) {
                   to="/"
                   search={{ view: id }}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-center text-sm font-semibold transition-colors ${
+                  className={`flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-1.5 text-center text-xs font-semibold transition-colors sm:px-3 sm:text-sm ${
                     active
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
