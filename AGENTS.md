@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- All billing and scheduling rules (rate, pause rules, bill maths, seed data, reducer) live in `src/lib/dairy.ts` as pure functions; components only render and dispatch. Why: one tested source of truth shared by all three role views.
+- App state is one `useReducer` in `src/routes/index.tsx`, passed down as props; no backend. Why: the user asked for local state so the three roles update each other instantly.
+- The active role view is the `view` search param on `/`, not component state. Why: role switching must be linkable and keep shared state mounted.
+- Role views live in `src/components/dairy/`, one file per role. Why: keeps the code modular and easy to read.
+- Rule tests live in `src/test/dairy.test.ts`; update them when a billing or pause rule changes.
