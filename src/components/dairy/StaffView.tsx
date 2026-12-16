@@ -1,10 +1,14 @@
 import type { Dispatch } from "react";
 import { Check, Truck } from "lucide-react";
 
+import { ExtraRequestsBox } from "@/components/dairy/ExtraRequestsBox";
 import {
+  extraLitresOn,
   formatLitres,
   isDeliveredOn,
   isPausedOn,
+  listExtraRequests,
+  litresOn,
   summarise,
   type DairyAction,
   type DairyState,
@@ -15,6 +19,7 @@ type Props = { state: DairyState; dispatch: Dispatch<DairyAction> };
 export function StaffView({ state, dispatch }: Props) {
   const { today, households } = state;
   const totals = summarise(state);
+  const extraRequests = listExtraRequests(state).filter((r) => r.day >= today);
   const progress =
     totals.activeToday === 0 ? 0 : Math.round((totals.stopsDoneToday / totals.activeToday) * 100);
 
@@ -46,6 +51,7 @@ export function StaffView({ state, dispatch }: Props) {
         {households.map((h, index) => {
           const paused = isPausedOn(h, today);
           const delivered = isDeliveredOn(h, today);
+          const extra = paused ? 0 : extraLitresOn(h, today);
 
           return (
             <li
@@ -63,9 +69,16 @@ export function StaffView({ state, dispatch }: Props) {
                   <p className="text-xs text-muted-foreground">Household</p>
                 </div>
                 <p className="font-display text-2xl font-bold tabular-nums">
-                  {formatLitres(h.litresPerDay)}
+                  {formatLitres(paused ? h.litresPerDay : litresOn(h, today))}
                 </p>
               </div>
+
+              {extra > 0 ? (
+                <p className="mt-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm font-semibold">
+                  Extra today: +{formatLitres(extra)} · drop {formatLitres(litresOn(h, today))} in
+                  total
+                </p>
+              ) : null}
 
               {paused ? (
                 <p className="mt-3 rounded-lg bg-warning px-3 py-2 text-center text-sm font-extrabold tracking-wide text-warning-foreground">
@@ -104,6 +117,12 @@ export function StaffView({ state, dispatch }: Props) {
           );
         })}
       </ol>
+
+      <ExtraRequestsBox
+        requests={extraRequests}
+        today={today}
+        description="Households that asked for more milk today or on a coming day."
+      />
     </div>
   );
 }

@@ -58,6 +58,44 @@ describe("dairy billing rules", () => {
     expect(projectedBill(find(resumed, "bhat"), resumed.today)).toBe(30 * 56);
   });
 
+  it("adds requested extra litres to the month-end bill, and to the running bill once delivered", () => {
+    const state = createInitialState();
+    // Gowda: 1.5 L/day, asks for 0.5 L extra today (Day 11).
+    const asked = dairyReducer(state, {
+      type: "setExtra",
+      householdId: "gowda",
+      day: state.today,
+      litres: 0.5,
+    });
+    expect(
+      projectedBill(find(asked, "gowda"), asked.today) -
+        projectedBill(find(state, "gowda"), state.today),
+    ).toBe(0.5 * 56);
+    expect(runningBill(find(asked, "gowda"))).toBe(runningBill(find(state, "gowda")));
+
+    const delivered = dairyReducer(asked, { type: "toggleDelivered", householdId: "gowda" });
+    expect(runningBill(find(delivered, "gowda")) - runningBill(find(state, "gowda"))).toBe(
+      (1.5 + 0.5) * 56,
+    );
+  });
+
+  it("pausing a day cancels the extra milk asked for on it", () => {
+    const state = createInitialState();
+    const asked = dairyReducer(state, { type: "setExtra", householdId: "bhat", day: 15, litres: 2 });
+    expect(projectedBill(find(asked, "bhat"), asked.today)).toBe((30 + 2) * 56);
+    const paused = dairyReducer(asked, { type: "togglePauseDay", householdId: "bhat", day: 15 });
+    expect(find(paused, "bhat").extras).toEqual([]);
+    expect(projectedBill(find(paused, "bhat"), paused.today)).toBe(29 * 56);
+  });
+
+  it("does not take extra requests for paused or already delivered days", () => {
+    const state = createInitialState();
+    const onPaused = dairyReducer(state, { type: "setExtra", householdId: "reddy", day: 20, litres: 1 });
+    expect(find(onPaused, "reddy").extras).toEqual([]);
+    const onDelivered = dairyReducer(state, { type: "setExtra", householdId: "sharma", day: 11, litres: 1 });
+    expect(find(onDelivered, "sharma").extras).toEqual([]);
+  });
+
   it("ignores pause changes for days that already passed", () => {
     const state = createInitialState();
     const next = dairyReducer(state, { type: "togglePauseDay", householdId: "bhat", day: 3 });

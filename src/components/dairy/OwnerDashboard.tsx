@@ -1,12 +1,14 @@
 import { useState, type Dispatch, type FormEvent, type ReactNode } from "react";
 import { CalendarClock, Droplets, IndianRupee, PauseCircle, Plus, Users } from "lucide-react";
 
+import { ExtraRequestsBox } from "@/components/dairy/ExtraRequestsBox";
 import {
   DAYS_IN_MONTH,
   RATE_PER_LITRE,
   deliveredLitres,
   formatLitres,
   formatRupees,
+  listExtraRequests,
   runningBill,
   summarise,
   type DairyAction,
@@ -140,6 +142,13 @@ export function OwnerDashboard({ state, dispatch }: Props) {
           </table>
         </div>
       </section>
+
+      <ExtraRequestsBox
+        requests={listExtraRequests(state)}
+        today={state.today}
+        showAmount
+        description={`Extra litres are billed at Rs ${RATE_PER_LITRE} per litre once that day is delivered.`}
+      />
 
       <AddHouseholdForm today={state.today} dispatch={dispatch} />
     </div>

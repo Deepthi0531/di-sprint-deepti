@@ -1,15 +1,22 @@
-import { useState, type Dispatch } from "react";
+import { useState, type Dispatch, type FormEvent } from "react";
 
 import {
   ALL_DAYS,
   DAYS_IN_MONTH,
+  MAX_EXTRA_LITRES,
   RATE_PER_LITRE,
   canChangePause,
+  canRequestExtra,
   dayRange,
   dayStatus,
+  deliveredExtraLitres,
+  deliveredLitres,
+  extraLitresOn,
   formatLitres,
   formatRupees,
+  isPausedOn,
   pausedSavings,
+  pendingExtraLitres,
   projectedBill,
   remainingDeliveryDays,
   runningBill,
@@ -62,7 +69,15 @@ export function HouseholdPortal({ households, today, selectedId, onSelect, dispa
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <MonthCalendar household={household} today={today} dispatch={dispatch} />
-        <PauseForm key={household.id} household={household} today={today} dispatch={dispatch} />
+        <div className="space-y-6">
+          <PauseForm key={household.id} household={household} today={today} dispatch={dispatch} />
+          <ExtraForm
+            key={`extra-${household.id}`}
+            household={household}
+            today={today}
+            dispatch={dispatch}
+          />
+        </div>
       </div>
     </div>
   );
@@ -71,6 +86,8 @@ export function HouseholdPortal({ households, today, selectedId, onSelect, dispa
 function BillSummary({ household, today }: { household: Household; today: number }) {
   const days = household.deliveredDays.length;
   const remaining = remainingDeliveryDays(household, today);
+  const extraDelivered = deliveredExtraLitres(household);
+  const extraPending = pendingExtraLitres(household, today);
 
   return (
     <section className="grid gap-3 md:grid-cols-3">
@@ -92,7 +109,8 @@ function BillSummary({ household, today }: { household: Household; today: number
           {formatRupees(runningBill(household))}
         </p>
         <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-          {days} days delivered × {formatLitres(household.litresPerDay)} × Rs {RATE_PER_LITRE}
+          {days} days delivered · {formatLitres(deliveredLitres(household))} × Rs {RATE_PER_LITRE}
+          {extraDelivered > 0 ? ` · includes ${formatLitres(extraDelivered)} extra` : ""}
         </p>
       </div>
 
@@ -102,8 +120,11 @@ function BillSummary({ household, today }: { household: Household; today: number
           {formatRupees(projectedBill(household, today))}
         </p>
         <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-          {remaining} more deliveries planned · {household.pausedDays.length} paused days save{" "}
-          {formatRupees(pausedSavings(household))}
+          {remaining} more deliveries planned
+          {extraPending > 0
+            ? ` · ${formatLitres(extraPending)} extra adds ${formatRupees(extraPending * RATE_PER_LITRE)}`
+            : ""}{" "}
+          · {household.pausedDays.length} paused days save {formatRupees(pausedSavings(household))}
         </p>
       </div>
     </section>
@@ -148,10 +169,22 @@ function MonthCalendar({
         {ALL_DAYS.map((day) => {
           const status = dayStatus(household, day, today);
           const editable = canChangePause(household, day, today);
-          const base = `flex aspect-square items-center justify-center rounded-lg text-sm font-bold tabular-nums ${STATUS_STYLE[status]} ${
+          const extra = status === "paused" ? 0 : extraLitresOn(household, day);
+          const base = `relative flex aspect-square items-center justify-center rounded-lg text-sm font-bold tabular-nums ${STATUS_STYLE[status]} ${
             day === today ? "ring-3 ring-primary ring-offset-2 ring-offset-card" : ""
           }`;
-          const label = `Day ${day}: ${STATUS_LABEL[status]}`;
+          const label = `Day ${day}: ${STATUS_LABEL[status]}${
+            extra > 0 ? `, ${formatLitres(extra)} extra` : ""
+          }`;
+          const marker =
+            extra > 0 ? (
+              <span
+                aria-hidden
+                className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] leading-none font-bold text-primary-foreground"
+              >
+                +
+              </span>
+            ) : null;
 
           return editable ? (
             <button
@@ -164,10 +197,12 @@ function MonthCalendar({
               className={`${base} cursor-pointer transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-primary`}
             >
               {day}
+              {marker}
             </button>
           ) : (
             <div key={day} role="img" aria-label={label} className={base}>
               {day}
+              {marker}
             </div>
           );
         })}
@@ -179,6 +214,7 @@ function MonthCalendar({
         <Legend className="bg-upcoming" label="Upcoming" />
         <Legend className="border border-dashed border-muted-foreground/50" label="Not delivered" />
         <Legend className="ring-2 ring-primary" label="Today" />
+        <Legend className="rounded-full bg-primary" label="Extra milk asked" />
       </ul>
     </section>
   );
@@ -289,6 +325,127 @@ function PauseForm({
       <p role="status" className="mt-3 min-h-5 text-sm font-medium text-foreground">
         {message}
       </p>
+    </section>
+  );
+}
+
+function ExtraForm({
+  household,
+  today,
+  dispatch,
+}: {
+  household: Household;
+  today: number;
+  dispatch: Dispatch<DairyAction>;
+}) {
+  const [day, setDay] = useState(Math.min(today + 1, DAYS_IN_MONTH));
+  const [litres, setLitres] = useState("0.5");
+  const [message, setMessage] = useState("");
+
+  // Keep the picker on a day that can still change after the day advances.
+  const chosenDay = Math.max(day, today);
+  const requests = household.extras.filter((e) => !isPausedOn(household, e.day));
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const amount = Number(litres);
+    if (!(amount > 0) || amount > MAX_EXTRA_LITRES) {
+      return setMessage(`Extra litres must be between 0.25 and ${MAX_EXTRA_LITRES}.`);
+    }
+    if (!canRequestExtra(household, chosenDay, today)) {
+      return setMessage(
+        isPausedOn(household, chosenDay)
+          ? `Day ${chosenDay} is paused. Resume it first to ask for extra milk.`
+          : `Day ${chosenDay} is already delivered.`,
+      );
+    }
+    dispatch({ type: "setExtra", householdId: household.id, day: chosenDay, litres: amount });
+    setMessage(
+      `${formatLitres(amount)} extra requested for Day ${chosenDay}. ${formatRupees(amount * RATE_PER_LITRE)} will be added to your bill.`,
+    );
+  }
+
+  return (
+    <section className="rounded-xl border bg-card p-4 shadow-xs">
+      <h2 className="font-display text-lg font-bold">Request Extra Milk</h2>
+      <p className="text-xs text-muted-foreground">
+        Guests coming over? Ask for extra litres on any day at Rs {RATE_PER_LITRE} per litre.
+      </p>
+
+      <form onSubmit={submit} className="mt-4 space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sm font-medium">
+            Day
+            <select
+              value={chosenDay}
+              onChange={(e) => setDay(Number(e.target.value))}
+              className={`${field} mt-1`}
+            >
+              {dayRange(today, DAYS_IN_MONTH).map((d) => (
+                <option key={d} value={d}>
+                  Day {d}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm font-medium">
+            Extra litres
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0.25}
+              max={MAX_EXTRA_LITRES}
+              step={0.25}
+              value={litres}
+              onChange={(e) => setLitres(e.target.value)}
+              className={`${field} mt-1`}
+            />
+          </label>
+        </div>
+        <button
+          type="submit"
+          className="min-h-12 w-full rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          Request extra milk
+        </button>
+      </form>
+
+      <p role="status" className="mt-3 min-h-5 text-sm font-medium text-foreground">
+        {message}
+      </p>
+
+      {requests.length > 0 ? (
+        <ul className="mt-2 divide-y border-t text-sm">
+          {requests.map((e) => (
+            <li
+              key={e.day}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2"
+            >
+              <p className="min-w-0 tabular-nums">
+                <span className="font-semibold">Day {e.day}</span> · +{formatLitres(e.litres)} ·{" "}
+                {formatRupees(e.litres * RATE_PER_LITRE)}
+              </p>
+              {canRequestExtra(household, e.day, today) ? (
+                <button
+                  type="button"
+                  aria-label={`Remove extra milk on Day ${e.day}`}
+                  onClick={() => {
+                    dispatch({ type: "setExtra", householdId: household.id, day: e.day, litres: 0 });
+                    setMessage(`Extra milk for Day ${e.day} removed.`);
+                  }}
+                  className="min-h-9 shrink-0 rounded-lg border px-3 text-xs font-semibold transition-colors hover:bg-secondary"
+                >
+                  Remove
+                </button>
+              ) : (
+                <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                  {STATUS_LABEL[dayStatus(household, e.day, today)]}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

@@ -3,6 +3,10 @@
 export const RATE_PER_LITRE = 56;
 export const DAYS_IN_MONTH = 30;
 export const SEED_TODAY = 11;
+/** Most extra litres a household can ask for on one day. */
+export const MAX_EXTRA_LITRES = 10;
+
+export type ExtraRequest = { day: number; litres: number };
 
 export type Household = {
   id: string;
@@ -12,6 +16,8 @@ export type Household = {
   startDay: number;
   pausedDays: number[];
   deliveredDays: number[];
+  /** Extra litres asked for on single days, on top of the daily subscription. */
+  extras: ExtraRequest[];
 };
 
 export type DairyState = {
@@ -25,6 +31,7 @@ export type DairyAction =
   | { type: "toggleDelivered"; householdId: string }
   | { type: "setPause"; householdId: string; startDay: number; endDay: number; paused: boolean }
   | { type: "togglePauseDay"; householdId: string; day: number }
+  | { type: "setExtra"; householdId: string; day: number; litres: number }
   | { type: "addHousehold"; name: string; litresPerDay: number }
   | { type: "advanceDay" };
 
@@ -38,15 +45,21 @@ export const ALL_DAYS = dayRange(1, DAYS_IN_MONTH);
 
 // ---------- Seed data ----------
 
-type Seed = { name: string; litresPerDay: number; pause?: [number, number] };
+type Seed = {
+  name: string;
+  litresPerDay: number;
+  pause?: [number, number];
+  /** [day, extra litres] */
+  extra?: [number, number];
+};
 
 const SEED_HOUSEHOLDS: Seed[] = [
   { name: "Sharma", litresPerDay: 1 },
   { name: "Rao", litresPerDay: 0.5 },
-  { name: "Iyer", litresPerDay: 2 },
+  { name: "Iyer", litresPerDay: 2, extra: [14, 1] },
   { name: "Khan", litresPerDay: 1, pause: [5, 9] },
   { name: "Gowda", litresPerDay: 1.5 },
-  { name: "Thomas", litresPerDay: 0.5 },
+  { name: "Thomas", litresPerDay: 0.5, extra: [SEED_TODAY, 0.5] },
   { name: "Bhat", litresPerDay: 1 },
   { name: "Reddy", litresPerDay: 2, pause: [20, 22] },
 ];
@@ -66,6 +79,7 @@ export function createInitialState(): DairyState {
       startDay: 1,
       pausedDays,
       deliveredDays,
+      extras: seed.extra ? [{ day: seed.extra[0], litres: seed.extra[1] }] : [],
     };
   });
   return { today: SEED_TODAY, households };
@@ -97,8 +111,32 @@ export function canChangePause(h: Household, day: number, today: number): boolea
   );
 }
 
+/** Extra litres asked for on a day, 0 when none. */
+export function extraLitresOn(h: Household, day: number): number {
+  return h.extras.find((e) => e.day === day)?.litres ?? 0;
+}
+
+/** Litres to drop at the door on a day: daily subscription plus any extra request. */
+export function litresOn(h: Household, day: number): number {
+  return h.litresPerDay + extraLitresOn(h, day);
+}
+
+/** Extra milk can be asked for only on a day that can still change and is not paused. */
+export function canRequestExtra(h: Household, day: number, today: number): boolean {
+  return canChangePause(h, day, today) && !isPausedOn(h, day);
+}
+
+function sumLitres(h: Household, days: number[]): number {
+  return days.reduce((total, d) => total + litresOn(h, d), 0);
+}
+
 export function deliveredLitres(h: Household): number {
-  return h.deliveredDays.length * h.litresPerDay;
+  return sumLitres(h, h.deliveredDays);
+}
+
+/** Extra litres already delivered and billed. */
+export function deliveredExtraLitres(h: Household): number {
+  return h.deliveredDays.reduce((total, d) => total + extraLitresOn(h, d), 0);
 }
 
 /** Running bill = delivered litres x Rs 56. */
@@ -107,16 +145,25 @@ export function runningBill(h: Household): number {
 }
 
 /** Days still to come (today included) that will be delivered unless paused. */
-export function remainingDeliveryDays(h: Household, today: number): number {
+function remainingDays(h: Household, today: number): number[] {
   return dayRange(Math.max(today, h.startDay), DAYS_IN_MONTH).filter(
     (d) => !isPausedOn(h, d) && !isDeliveredOn(h, d),
-  ).length;
+  );
 }
 
-/** Month-end bill if every remaining unpaused day is delivered. */
+export function remainingDeliveryDays(h: Household, today: number): number {
+  return remainingDays(h, today).length;
+}
+
+/** Extra litres requested on days still to be delivered. */
+export function pendingExtraLitres(h: Household, today: number): number {
+  return remainingDays(h, today).reduce((total, d) => total + extraLitresOn(h, d), 0);
+}
+
+/** Month-end bill if every remaining unpaused day is delivered, extra requests included. */
 export function projectedBill(h: Household, today: number): number {
-  const days = h.deliveredDays.length + remainingDeliveryDays(h, today);
-  return days * h.litresPerDay * RATE_PER_LITRE;
+  const litres = deliveredLitres(h) + sumLitres(h, remainingDays(h, today));
+  return litres * RATE_PER_LITRE;
 }
 
 /** What the household is not billed because of its paused days. */
@@ -136,14 +183,39 @@ export function summarise(state: DairyState) {
     totalHouseholds: households.length,
     activeToday: onRoute.length,
     stopsDoneToday: deliveredToday.length,
-    litresDeliveredToday: sum(deliveredToday.map((h) => h.litresPerDay)),
-    litresPlannedToday: sum(onRoute.map((h) => h.litresPerDay)),
+    litresDeliveredToday: sum(deliveredToday.map((h) => litresOn(h, today))),
+    litresPlannedToday: sum(onRoute.map((h) => litresOn(h, today))),
     monthlyRevenue: sum(households.map(runningBill)),
     totalLitres: sum(households.map(deliveredLitres)),
     totalDeliveredDays: sum(households.map((h) => h.deliveredDays.length)),
     pausedDays: sum(households.map((h) => h.pausedDays.length)),
     pausedSavings: sum(households.map(pausedSavings)),
   };
+}
+
+export type ExtraRequestRow = {
+  householdId: string;
+  householdName: string;
+  day: number;
+  litres: number;
+  amount: number;
+  status: DayStatus;
+};
+
+/** Every extra-milk request across the dairy, earliest day first. */
+export function listExtraRequests(state: DairyState): ExtraRequestRow[] {
+  return state.households
+    .flatMap((h) =>
+      h.extras.map((e) => ({
+        householdId: h.id,
+        householdName: h.name,
+        day: e.day,
+        litres: e.litres,
+        amount: e.litres * RATE_PER_LITRE,
+        status: dayStatus(h, e.day, state.today),
+      })),
+    )
+    .sort((a, b) => a.day - b.day);
 }
 
 // ---------- State changes ----------
@@ -160,7 +232,9 @@ function withPause(h: Household, days: number[], paused: boolean, today: number)
   const allowed = days.filter((d) => canChangePause(h, d, today));
   const kept = h.pausedDays.filter((d) => !allowed.includes(d));
   const pausedDays = paused ? [...kept, ...allowed].sort((a, b) => a - b) : kept;
-  return { ...h, pausedDays };
+  // Pausing a day cancels any extra milk asked for on it.
+  const extras = paused ? h.extras.filter((e) => !allowed.includes(e.day)) : h.extras;
+  return { ...h, pausedDays, extras };
 }
 
 export function dairyReducer(state: DairyState, action: DairyAction): DairyState {
@@ -185,6 +259,16 @@ export function dairyReducer(state: DairyState, action: DairyAction): DairyState
         withPause(h, [action.day], !isPausedOn(h, action.day), state.today),
       );
 
+    case "setExtra":
+      return updateHousehold(state, action.householdId, (h) => {
+        if (!canRequestExtra(h, action.day, state.today)) return h;
+        const others = h.extras.filter((e) => e.day !== action.day);
+        if (!(action.litres > 0)) return { ...h, extras: others };
+        const litres = Math.min(action.litres, MAX_EXTRA_LITRES);
+        const extras = [...others, { day: action.day, litres }].sort((a, b) => a.day - b.day);
+        return { ...h, extras };
+      });
+
     case "addHousehold": {
       const name = action.name.trim();
       if (!name || !(action.litresPerDay > 0)) return state;
@@ -195,6 +279,7 @@ export function dairyReducer(state: DairyState, action: DairyAction): DairyState
         startDay: state.today,
         pausedDays: [],
         deliveredDays: [],
+        extras: [],
       };
       return { ...state, households: [...state.households, household] };
     }
